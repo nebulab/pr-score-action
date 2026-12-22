@@ -30,7 +30,7 @@ class Comment
 
   def header
     <<~MARKDOWN
-      ### PR Score: #{@report.complexity} (#{@report.grade.to_s.tr("_", " ")})
+      ### PR Score: #{@report.rating}
 
       Lower is better: below 6 is good, 6 to 9 is acceptable, 9 or more could be worth splitting.
     MARKDOWN
@@ -39,11 +39,11 @@ class Comment
   def commits
     rows = @report.commit_scores.map do |score|
       lines = "#{score.effective_size.round} of #{score.analysis.raw_lines}"
-      "| #{score.commit.short_sha} | #{score.load} | #{score.clarity} | #{lines} | #{plain(score.commit.subject)} |"
+      "| #{score.commit.short_sha} | #{score.rating} | #{PrScore.percent(score.clarity)} | #{lines} | #{plain(score.commit.subject)} |"
     end
     <<~MARKDOWN
-      | Commit | Load | Clarity | Effective lines | Subject |
-      |---|--:|--:|--:|---|
+      | Commit | Complexity | Message clarity | Effective lines | Subject |
+      |---|---|--:|--:|---|
       #{rows.join("\n")}
     MARKDOWN
   end
@@ -66,8 +66,8 @@ class Comment
   end
 
   def footer
-    "<sub>Load is the effort to review one commit, lower is better. " \
-      "Clarity is about its message, from 0 to 1, higher is better. " \
+    "<sub>Complexity is the effort to review, lower is better. " \
+      "Message clarity is how well a commit message explains the change, higher is better. " \
       "These are estimates from the shape of the commits, by [pr_score](https://github.com/nebulab/pr_score).</sub>"
   end
 

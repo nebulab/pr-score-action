@@ -7,6 +7,15 @@ A GitHub Action that scores how hard a pull request is to review.
 - It explains the score in a comment: the score of each commit, the suggestions, and how the score
   is calculated. New commits update the same comment, so there is only one per pull request.
 
+The comment starts like this:
+
+> ### PR Score: Moderate (7.68)
+>
+> | Commit | Complexity | Message clarity | Effective lines | Subject |
+> |---|---|--:|--:|---|
+> | f438740d9d | Moderate (7.64) | 100% | 153 of 245 | Explain the score in a comment on the pull request |
+> | 3eb7c4aff8 | Very easy (4.32) | 100% | 19 of 23 | Score the pull requests of this repository |
+
 The score comes from [pr_score](https://github.com/nebulab/pr_score). Lower is better, and below 6
 is a good score. It is an estimate from the shape of the commits, not a judgment on the code.
 
