@@ -67,8 +67,8 @@ class LabelTest < Minitest::Test
     run_action(lines: 10)
 
     assert_equal ["POST", COMMENTS], @result[:comment].values_at("method", "path")
-    assert_match(/\A<!-- pr-score -->\n### PR Score: 3\.46 \(easy\)/, comment_body)
-    assert_includes comment_body, "| aaaaaaaaaa | 3.46 | 1.0 | 10 of 10 | Add the rates |"
+    assert_match(/\A<!-- pr-score -->\n### PR Score: Very easy \(3\.46\)$/, comment_body)
+    assert_includes comment_body, "| aaaaaaaaaa | Very easy (3.46) | 100% | 10 of 10 | Add the rates |"
     assert_includes comment_body, "complexity 3.46 = log2("
   end
 
@@ -107,7 +107,7 @@ class LabelTest < Minitest::Test
 
     run_action(commits: 250, subject: "Add #{"the rates " * 50}")
     assert_operator comment_body.size, :<=, 65_536
-    assert_match(/PR Score: \d/, comment_body)
+    assert_match(/PR Score: Moderate \(6/, comment_body)
   end
 
   def test_comment_says_when_there_is_no_score
