@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require "json"
 require "minitest/autorun"
 require "open3"
 require "tmpdir"
 
 class LabelTest < Minitest::Test
   LABELS = "repos/{owner}/{repo}/issues/42/labels"
+  COMMENTS = "repos/{owner}/{repo}/issues/42/comments"
   ADD = "api #{LABELS} -f labels[]=easy review\n"
   REMOVE = "api -X DELETE #{LABELS}/easy%20review\n"
 
@@ -61,25 +63,93 @@ class LabelTest < Minitest::Test
     assert_match(/pull_request event/, @result[:log])
   end
 
+  def test_posts_a_comment_the_first_time
+    run_action(lines: 10)
+
+    assert_equal ["POST", COMMENTS], @result[:comment].values_at("method", "path")
+    assert_match(/\A<!-- pr-score -->\n### PR Score: 3\.46 \(easy\)/, comment_body)
+    assert_includes comment_body, "| aaaaaaaaaa | 3.46 | 1.0 | 10 of 10 | Add the rates |"
+    assert_includes comment_body, "complexity 3.46 = log2("
+  end
+
+  def test_updates_its_own_comment
+    run_action(comments: [comment(1, "Nice!"), comment(2, "<!-- pr-score -->\nold")])
+
+    assert_equal ["PATCH", "repos/{owner}/{repo}/issues/comments/2"], @result[:comment].values_at("method", "path")
+  end
+
+  # Anyone can copy the marker, and the token can edit the comments of others.
+  def test_never_touches_the_comment_of_someone_else
+    run_action(comments: [comment(1, "<!-- pr-score -->\nmine", own: false), comment(2, "> <!-- pr-score -->")])
+
+    assert_equal "POST", @result[:comment]["method"]
+  end
+
+  def test_comment_lists_the_suggestions
+    run_action(lines: 600)
+
+    assert_includes comment_body, "- aaaaaaaaaa looks heavy to review"
+  end
+
+  # Commit subjects come from anyone who can open a pull request.
+  def test_comment_does_not_render_the_text_of_the_commits
+    run_action(subject: "Ping @nebulab #1 <img src=x> [a](b) | ``` $c$")
+
+    assert_includes comment_body, "| Ping @\u200Bnebulab #\u200B1 \\<img src=x\\> \\[a\\](b) \\| \\`\\`\\` <span>$</span>c<span>$</span> |"
+    assert_match(/^````text$.*^````$/m, comment_body)
+  end
+
+  def test_comment_fits_the_limit_of_github
+    run_action(commits: 250)
+    assert_operator comment_body.size, :<=, 65_536
+    assert_includes comment_body, "| Add the rates |"
+    refute_includes comment_body, "<details>"
+
+    run_action(commits: 250, subject: "Add #{"the rates " * 50}")
+    assert_operator comment_body.size, :<=, 65_536
+    assert_match(/PR Score: \d/, comment_body)
+  end
+
+  def test_comment_says_when_there_is_no_score
+    run_action(lines: 0, comments: [comment(2, "<!-- pr-score -->\nold")])
+
+    assert_equal "PATCH", @result[:comment]["method"]
+    assert_match(/no score/, comment_body)
+  end
+
+  def test_the_comment_can_be_turned_off
+    assert_nil run_action("COMMENT" => "false")[:comment]
+    assert_equal ADD, @result[:writes]
+  end
+
   private
 
-  def run_action(lines: 1, labels: "", **env)
+  def comment(id, body, own: true)
+    { url: "https://github.com/o/r/pull/42#issuecomment-#{id}", body:, viewerDidAuthor: own }
+  end
+
+  def comment_body = @result[:comment]["body"]
+
+  def run_action(lines: 1, labels: "", comments: [], commits: 1, subject: "Add the rates", **env)
     Dir.mktmpdir do |dir|
       path = ->(name) { File.join(dir, name).tap { FileUtils.touch(_1) } }
-      File.write(path.("patch"), lines.zero? ? "" : patch(lines))
-      env = { "PATH" => "#{__dir__}:#{ENV["PATH"]}", "PR_NUMBER" => "42", "LABEL" => "easy review", "THRESHOLD" => "6",
+      File.write(path.("patch"), lines.zero? ? "" : patch(lines, subject) * commits)
+      File.write(path.("comments"), JSON.generate(comments:))
+      env = { "PATH" => "#{__dir__}:#{ENV["PATH"]}", "PR_NUMBER" => "42", "LABEL" => "easy review", "THRESHOLD" => "6", "COMMENT" => "true",
+              "FAKE_COMMENTS" => path.("comments"), "FAKE_POSTED" => path.("posted"),
               "FAKE_PATCH" => path.("patch"), "FAKE_LOG" => path.("writes"), "FAKE_LABELS" => labels,
               "GITHUB_OUTPUT" => path.("output"), "GITHUB_STEP_SUMMARY" => path.("summary"), **env }
       log, status = Open3.capture2e(env, "ruby", File.expand_path("../lib/label.rb", __dir__))
-      @result = { log:, success: status.success?, writes: File.read(path.("writes")), output: File.read(path.("output")) }
+      @result = { log:, success: status.success?, writes: File.read(path.("writes")), output: File.read(path.("output")),
+                  comment: (JSON.parse(File.read(path.("posted"))) unless File.empty?(path.("posted"))) }
     end
   end
 
-  def patch(lines)
+  def patch(lines, subject)
     <<~PATCH
       From #{"a" * 40} Mon Sep 17 00:00:00 2001
       From: T <t@example.com>
-      Subject: [PATCH] Add the rates
+      Subject: [PATCH] #{subject}
 
       Because.
       ---
