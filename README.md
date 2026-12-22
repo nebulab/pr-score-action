@@ -3,7 +3,7 @@
 A GitHub Action that adds the label **easy review** to the pull requests that look easy to
 review. When new commits make a pull request harder, it removes the label.
 
-The score comes from [pr_score](https://rubygems.org/gems/pr_score). Lower is better, and below 6
+The score comes from [pr_score](https://github.com/nebulab/pr_score). Lower is better, and below 6
 is a good score. It is an estimate from the shape of the commits, not a judgment on the code.
 
 ## Usage
@@ -28,7 +28,7 @@ jobs:
   label:
     runs-on: ubuntu-latest
     steps:
-      - uses: OWNER/pr-score-action@main
+      - uses: nebulab/pr-score-action@main
         with:
           threshold: 6
           label: easy review
