@@ -1,0 +1,23 @@
+name: PR Score
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write # only to create the label the first time
+
+concurrency:
+  group: pr-score-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    steps:
+      # The action of this pull request scores the pull request itself, so a change is tried for real.
+      # NOTE: safe only with the pull_request event. Never copy the checkout to pull_request_target.
+      - uses: actions/checkout@v4
+      - uses: ./
