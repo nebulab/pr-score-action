@@ -32,7 +32,7 @@ jobs:
   label:
     runs-on: ubuntu-latest
     steps:
-      - uses: nebulab/pr-score-action@main
+      - uses: nebulab/pr-score-action@v1
         with:
           threshold: 6
           label: easy review
