@@ -1,4 +1,6 @@
 #!/usr/bin/env ruby
+require "json"
+
 # A fake gh: answers the reads from the environment, and logs the writes.
 case ARGV
 in ["pr", "diff", *]
@@ -9,6 +11,10 @@ in ["pr", "diff", *]
   print File.read(ENV.fetch("FAKE_PATCH"))
 in ["api", "--paginate", *]
   puts ENV["FAKE_LABELS"]
+in ["pr", "view", *]
+  print File.read(ENV.fetch("FAKE_COMMENTS"))
+in ["api", "-X", method, path, "--input", "-"]
+  File.write(ENV.fetch("FAKE_POSTED"), JSON.generate(method:, path:, **JSON.parse($stdin.read, symbolize_names: true)))
 else
   File.write(ENV.fetch("FAKE_LOG"), "#{ARGV.join(" ")}\n", mode: "a")
 end

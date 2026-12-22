@@ -1,5 +1,5 @@
-name: PR Score label
-description: Adds a label to the pull requests that are easy to review, and removes it when they no longer are.
+name: PR Score
+description: Labels the pull requests that are easy to review, and explains the score in a comment that it keeps up to date.
 author: Elia Schito
 
 inputs:
@@ -9,8 +9,11 @@ inputs:
   threshold:
     description: Add the label when the complexity is below this number.
     default: "6"
+  comment:
+    description: true to explain the score in a comment, false to only use the label.
+    default: "true"
   token:
-    description: A token that can write the labels of the pull request.
+    description: A token that can write the labels and comments of the pull request.
     default: ${{ github.token }}
 
 outputs:
@@ -29,7 +32,7 @@ runs:
       shell: bash
       run: gem install pr_score --version "~> 0.1.0" --no-document --install-dir "$RUNNER_TEMP/pr_score"
 
-    - name: Update the label
+    - name: Update the label and the comment
       id: label
       shell: bash
       run: ruby "$GITHUB_ACTION_PATH/lib/label.rb"
@@ -40,3 +43,4 @@ runs:
         PR_NUMBER: ${{ github.event.pull_request.number }}
         LABEL: ${{ inputs.label }}
         THRESHOLD: ${{ inputs.threshold }}
+        COMMENT: ${{ inputs.comment }}
