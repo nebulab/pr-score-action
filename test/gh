@@ -1,0 +1,14 @@
+#!/usr/bin/env ruby
+# A fake gh: answers the reads from the environment, and logs the writes.
+case ARGV
+in ["pr", "diff", *]
+  if (error = ENV["FAKE_ERROR"])
+    warn error
+    exit 1
+  end
+  print File.read(ENV.fetch("FAKE_PATCH"))
+in ["api", "--paginate", *]
+  puts ENV["FAKE_LABELS"]
+else
+  File.write(ENV.fetch("FAKE_LOG"), "#{ARGV.join(" ")}\n", mode: "a")
+end
